@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="hi" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hindi Voice Studio AI</title>
+<meta name="claude:search" content="Hindi Voice Studio AI is a text-to-speech tool where you paste a script and turn it into spoken audio. It has a dark and light theme, voice and language pickers, a speed slider and a demo mode that uses the browser voice. It resembles an AI voiceover or narration generator.">
+<style>
+:root{--bg:#0d0b26;--card:#191640;--line:#35306e;--tx:#f1efff;--mut:#aaa5d6;--ac:#ffb23e;--ac2:#7c6cff;color-scheme:dark}
+[data-theme=light]{--bg:#f3f2fb;--card:#fff;--line:#d5d1ee;--tx:#19163f;--mut:#5b5785;--ac:#f59e0b;--ac2:#5b48e8;color-scheme:light}
+*{box-sizing:border-box}html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.65 "Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif}
+header,main{max-width:980px;margin:auto;padding:14px}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}h1{font-size:1.15rem;margin:0 auto 0 0}
+h1 b{display:inline-block;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border-radius:10px;padding:2px 10px;margin-right:8px}
+main{display:grid;gap:14px}@media(min-width:760px){main{grid-template-columns:1.4fr 1fr;align-items:start}}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+button,select,input,textarea,a.btn{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+button,a.btn{cursor:pointer;text-decoration:none}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.go{background:var(--ac);color:#1c1233;border:0;font-weight:700;width:100%;padding:12px}
+textarea{width:100%;min-height:340px;resize:vertical;line-height:1.9}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>select,.row>input{flex:1;min-width:0}
+label{display:block;color:var(--mut);margin-top:8px}label>*{width:100%}
+small,.mut{color:var(--mut)}#msg{min-height:1.6em;color:var(--ac);white-space:pre-wrap}
+#wave{display:flex;gap:3px;height:48px;align-items:center;margin:8px 0}
+#wave i{flex:1;height:8px;border-radius:3px;background:var(--ac2);transition:height .2s}
+.on i{animation:w .8s ease-in-out infinite alternate}@keyframes w{to{height:46px;background:var(--ac)}}
+@media(prefers-reduced-motion:reduce){.on i{animation:none;height:28px!important}}
+progress{width:100%;accent-color:var(--ac)}audio{width:100%}
+#chunks{max-height:180px;overflow:auto;padding-left:22px}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:16px;width:min(92vw,460px)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1><b>अ</b>Hindi Voice Studio AI</h1>
+<small id="status" role="status"></small>
+<button id="theme">थीम बदलें</button><button id="openSet">सेटिंग्स</button>
+</header>
+<main>
+<section>
+<label for="text">आपकी स्क्रिप्ट</label>
+<textarea id="text" placeholder="यहाँ हिंदी स्क्रिप्ट लिखें या पेस्ट करें"></textarea>
+<div class="row"><button id="paste">पेस्ट करें</button><button id="sample">नमूना भरें</button><button id="clear">साफ़ करें</button><small id="count"></small></div>
+</section>
+<section>
+<div class="row"><select id="provider" aria-label="प्रदाता"><option value="elevenlabs">ElevenLabs</option><option value="cartesia">Cartesia</option></select>
+<select id="lang" aria-label="भाषा"><option value="hi-IN">हिंदी</option><option value="en-US">English</option><option value="bn-IN">বাংলা</option><option value="mr-IN">मराठी</option><option value="ta-IN">தமிழ்</option><option value="te-IN">తెలుగు</option></select></div>
+<div class="row"><input id="search" type="search" placeholder="आवाज़ खोजें"><button id="refresh">सूची ताज़ा करें</button></div>
+<select id="voice" aria-label="आवाज़" style="width:100%"></select>
+<small id="vinfo"></small>
+<div class="row"><button id="preview">आवाज़ सुनकर देखें</button></div>
+<label id="speedBox">गति <span id="speedVal">1.0×</span><input id="speed" type="range" min="0.7" max="1.2" step="0.05" value="1"></label>
+<button class="go" id="gen">आवाज़ बनाएँ</button>
+<p id="msg" role="alert"></p>
+<div id="wave" aria-hidden="true"></div>
+<progress id="bar" max="100" value="0"></progress><small id="prog"></small>
+<ol id="chunks"></ol>
+<div class="row"><button id="retry" hidden>विफल हिस्से दोबारा बनाएँ</button><button id="resume" hidden>अधूरा काम जारी रखें</button><button id="cancel" hidden>रद्द करें</button></div>
+<div id="demoPlayer" hidden><div class="row"><button id="play">चलाएँ</button><button id="pause">रोकें / जारी</button><button id="stop">बंद करें</button></div>
+<label>ध्वनि<input id="vol" type="range" min="0" max="1" step="0.1" value="1"></label><small>डेमो में ब्राउज़र बोलता है, इसलिए फ़ाइल डाउनलोड और सीक उपलब्ध नहीं हैं।</small></div>
+<div id="livePlayer" hidden><audio id="audio" controls></audio><div class="row"><a class="btn" id="dl">पूरी MP3 डाउनलोड करें</a></div></div>
+</section>
+</main>
+
+<dialog id="set"><h3>सेटिंग्स</h3>
+<label>मोड<select id="mode"><option value="demo">डेमो (बिना API, ब्राउज़र की आवाज़)</option><option value="live">लाइव (बैकएंड से)</option></select></label>
+<label>बैकएंड URL<input id="url" type="url" placeholder="http://localhost:8000"></label>
+<p id="pstat" class="mut"></p>
+<p><small>API कुंजी यहाँ न डालें। इन्हें सर्वर की .env फ़ाइल में रखें: ELEVENLABS_API_KEY, CARTESIA_API_KEY, ADMOB_APP_ID, ADMOB_REWARDED_UNIT_ID, स्टोरेज सेटिंग।</small></p>
+<button id="save" class="go">सेव करें</button></dialog>
+
+<dialog id="ad"><h3 id="adTitle">टेस्ट विज्ञापन (असली AdMob नहीं)</h3><p id="adCount"></p><div class="row"><button id="adOpen" class="go" hidden>विज्ञापन खोलें</button><button id="skip">छोड़ें</button></div></dialog>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem('hvs_'+k)||''}catch{return ''}},set(k,v){try{v?localStorage.setItem('hvs_'+k,v):localStorage.removeItem('hvs_'+k)}catch{}}};
+let mode=store.get('mode')||'demo', base=store.get('url')||'http://localhost:8000';
+let voices=[], testAds=false, run=0, job=store.get('job'), demo=null, busy=false, voiceReq=0;
+const say=t=>$('msg').textContent=t;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ERR={401:'API कुंजी या अनुमति गलत है।',402:'प्रदाता का कोटा या बजट सीमा समाप्त है।',409:'इनाम अभी सत्यापित नहीं है या पहले उपयोग हो चुका है।',422:'आवाज़, भाषा या स्क्रिप्ट मान्य नहीं है।',429:'बहुत अधिक अनुरोध। थोड़ी देर बाद कोशिश करें।',503:'सर्वर में ज़रूरी सेटिंग अधूरी है।'};
+
+async function api(path,body){
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),30000);
+  try{
+    const r=await fetch(base+path,{signal:ctl.signal,method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error((ERR[r.status]||'सर्वर त्रुटि ('+r.status+')')+(typeof d.detail==='string'?'\n'+d.detail:''));e.status=r.status;e.code=d.code;throw e}
+    return d;
+  }catch(e){
+    if(e.status)throw e;
+    throw new Error(e.name==='AbortError'?'अनुरोध का समय समाप्त हुआ।':'बैकएंड से संपर्क नहीं हो पाया। URL और नेटवर्क जाँचें।');
+  }finally{clearTimeout(t)}
+}
+
+function chunk(text,max){
+  const a=Array.from(text), out=[];
+  for(let i=0;i<a.length;){
+    let end=Math.min(i+max,a.length);
+    if(end<a.length){
+      const s=a.slice(i,end).join('');
+      for(const re of [/\n\s*\n/g,/[।॥.!?\n]+\s*/g,/\s+/g]){
+        let m,last=0;while((m=re.exec(s)))last=m.index+m[0].length;
+        if(last){end=i+Array.from(s.slice(0,last)).length;break}
+      }
+    }
+    out.push(a.slice(i,end).join(''));i=end;
+  }
+  return out;
+}
+
+function count(){const t=$('text').value;$('count').textContent=Array.from(t).length.toLocaleString('hi-IN')+' अक्षर';store.set('text',t.length<500000?t:'')}
+function wave(on){$('wave').classList.toggle('on',on)}
+for(let i=0;i<32;i++){const b=document.createElement('i');b.style.animationDelay=(i%7)*.11+'s';$('wave').append(b)}
+
+function showVoices(){
+  const q=$('search').value.toLowerCase(), lc=$('lang').value.slice(0,2), sel=$('voice').value;
+  const list=voices.filter(v=>(!v.languages?.length||v.languages.some(l=>l.toLowerCase().startsWith(lc)))&&[v.name,v.id,v.gender].join(' ').toLowerCase().includes(q));
+  $('voice').replaceChildren(...list.map(v=>new Option(v.name+(v.gender?' · '+v.gender:'')+(v.languages?.length?'':' (भाषा जानकारी नहीं)'),v.id)));
+  if(list.some(v=>v.id===sel))$('voice').value=sel;
+  if(!list.length)$('voice').add(new Option('कोई आवाज़ नहीं मिली',''));
+  info();
+}
+function info(){
+  const v=voices.find(x=>x.id===$('voice').value);
+  $('vinfo').textContent=v?`ID: ${v.id} | भाषाएँ: ${v.languages?.join(', ')||'अज्ञात'}`:'';
+  $('speedBox').hidden=mode==='live'&&!v?.speed;
+  if(mode==='live'&&v?.speed){$('speed').min=v.speed.min;$('speed').max=v.speed.max}
+  $('speedVal').textContent=(+$('speed').value).toFixed(2)+'×';
+}
+async function loadVoices(){
+  const req=++voiceReq;voices=[];$('voice').replaceChildren(new Option('आवाज़ें लोड हो रही हैं…',''));
+  if(mode==='demo'){
+    voices=(window.speechSynthesis?.getVoices()||[]).map(v=>({id:v.voiceURI,name:v.name+' (डेमो)',languages:[v.lang],native:v}));
+    return showVoices();
+  }
+  try{
+    const d=await api('/api/voices?provider='+$('provider').value);
+    if(req===voiceReq){voices=d.voices||[];showVoices()}
+  }catch(e){if(req===voiceReq){showVoices();say(e.message)}}
+}
+async function connect(){
+  $('provider').disabled=mode==='demo';
+  $('status').textContent=mode==='demo'?'डेमो मोड':'जुड़ रहा है…';$('pstat').textContent='';testAds=mode==='demo';
+  if(mode==='live'){
+    try{
+      const h=await api('/api/health'), p=await api('/api/providers');
+      testAds=h.ad_test_mode===true;
+      $('status').textContent=testAds?'लाइव · टेस्ट विज्ञापन':'लाइव · प्रोडक्शन';
+      $('pstat').textContent=(p.providers||[]).map(x=>x.id+': '+(x.configured?'कॉन्फ़िगर है':'कुंजी नहीं')).join(' | ');
+    }catch(e){$('status').textContent='बैकएंड ऑफ़लाइन';say(e.message)}
+  }
+  loadVoices();
+}
+
+// ===== Adsterra Smartlink (ID 32865178) =====
+// Paste your full Smartlink URL from Adsterra > Smartlink (must start with https://).
+// While empty, the app keeps using the old 5-second test ad.
+const SMARTLINK_URL='';
+function testAd(){return new Promise(res=>{
+  const link=SMARTLINK_URL.trim(), useLink=/^https:\/\//.test(link);
+  let n=useLink?10:5, t=null;
+  const d=$('ad'), open=$('adOpen');
+  const done=ok=>{clearInterval(t);d.oncancel=$('skip').onclick=open.onclick=null;d.close();res(ok)};
+  const tick=()=>$('adCount').textContent=n+' सेकंड बाकी';
+  const start=()=>{t=setInterval(()=>{if(--n<=0)done(true);else tick()},1000);tick()};
+  $('adTitle').textContent=useLink?'प्रायोजित विज्ञापन':'टेस्ट विज्ञापन (असली AdMob नहीं)';
+  open.hidden=!useLink;
+  $('skip').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};
+  if(useLink){
+    $('adCount').textContent='बटन दबाकर विज्ञापन खोलें, फिर यहाँ लौटकर '+n+' सेकंड रुकें।';
+    open.onclick=()=>{ // runs inside a real tap, so the popup is not blocked
+      const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer sponsored';
+      document.body.appendChild(a);a.click();a.remove();
+      open.hidden=true;start();
+    };
+  }else start();
+  d.showModal();
+})}
+// Android wrapper contract: AndroidAds.showRewarded(rewardId), then call window.onAdResult(rewardId, earned)
+let adWait=null;
+window.onAdResult=(id,ok)=>{if(adWait?.id===id){adWait.res(ok===true);adWait=null}};
+async function getReward(){
+  const saved=store.get('reward');if(saved)return saved;
+  if(mode==='live'&&!testAds&&!window.AndroidAds)throw new Error('AdMob रिवॉर्ड विज्ञापन केवल Android ऐप में चलता है, इस वेब पेज पर नहीं।');
+  let id='demo';
+  if(mode==='live')id=(await api('/api/rewards/session',{})).reward_id;
+  const ok=testAds?true:await new Promise(res=>{adWait={id,res};window.AndroidAds.showRewarded(id);setTimeout(()=>window.onAdResult(id,false),180000)});
+  if(!ok)throw new Error('विज्ञापन पूरा नहीं हुआ या उपलब्ध नहीं है, इसलिए इनाम नहीं मिला।');
+  if(mode==='live')store.set('reward',id);
+  return id;
+}
+
+function progress(list){
+  const done=list.filter(c=>c.status==='completed').length;
+  $('bar').value=list.length?done/list.length*100:0;
+  $('prog').textContent=`${done}/${list.length} हिस्से पूरे (${Math.round($('bar').value)}%)`;
+  const names={queued:'कतार में',processing:'बन रहा है',completed:'पूरा',failed:'विफल',cancelled:'रद्द'};
+  $('chunks').replaceChildren(...list.map(c=>{
+    const li=document.createElement('li');li.textContent=(names[c.status]||c.status)+(c.error?' : '+c.error:'');
+    if(c.audio_url){const a=document.createElement('a');a.href=new URL(c.audio_url,base);a.textContent=' डाउनलोड';a.style.color='var(--ac)';li.append(a)}
+    return li}));
+}
+function setBusy(b){busy=b;['gen','provider','mode','save','resume','retry'].forEach(i=>$(i).disabled=b||(i==='provider'&&mode==='demo'));$('cancel').hidden=!b;wave(b)}
+
+async function watch(){
+  const my=++run;let fails=0;setBusy(true);$('retry').hidden=$('resume').hidden=$('livePlayer').hidden=true;
+  while(my===run){
+    try{
+      const j=await api('/api/jobs/'+encodeURIComponent(job));if(my!==run)return;
+      fails=0;progress(j.chunks||[]);
+      if(j.status==='completed'){
+        if((j.chunks||[]).some(c=>c.status!=='completed'))throw Object.assign(new Error('कुछ हिस्से गायब हैं। काम पूरा नहीं माना गया।'),{status:500});
+        const u=base+'/api/jobs/'+encodeURIComponent(job);
+        $('audio').src=u+'/audio';$('dl').href=u+'/download';$('livePlayer').hidden=false;say('आपकी आवाज़ तैयार है।');break;
+      }
+      if(j.status==='failed'){$('retry').hidden=false;say(j.error||'कुछ हिस्से विफल हुए। पूरे हुए हिस्से सुरक्षित हैं।');break}
+      if(j.status==='cancelled'){say('काम रद्द किया गया।');break}
+      say('आवाज़ बन रही है…');
+    }catch(e){
+      if(my!==run)return;
+      if(e.status&&e.status!==429&&e.status<500||++fails>=6){say(e.message);$('resume').hidden=false;break}
+      say(e.message+' दोबारा कोशिश हो रही है…');
+    }
+    await sleep(Math.min(2000*2**fails,30000));
+  }
+  if(my===run)setBusy(false);
+}
+
+function speak(from=0){
+  const my=++run;speechSynthesis.cancel();demo.at=from;
+  const next=()=>{
+    if(my!==run)return;
+    progress(demo.parts.map((_,i)=>({status:i<demo.at?'completed':i===demo.at?'processing':'queued'})));
+    if(demo.at>=demo.parts.length){setBusy(false);say('डेमो पूरा हुआ।');return}
+    const u=new SpeechSynthesisUtterance(demo.parts[demo.at]);
+    u.voice=demo.voice;u.lang=demo.voice.lang;u.rate=+$('speed').value;u.volume=+$('vol').value;
+    u.onend=()=>{if(my===run){demo.at++;next()}};
+    u.onerror=()=>{if(my!==run)return;setBusy(false);$('retry').hidden=false;say('आवाज़ चलाने में त्रुटि हुई। विफल हिस्से से दोबारा कोशिश करें।')};
+    speechSynthesis.speak(u);
+  };
+  setBusy(true);$('retry').hidden=true;next();
+}
+
+$('gen').onclick=async()=>{
+  if(busy)return;
+  const text=$('text').value, v=voices.find(x=>x.id===$('voice').value);
+  if(!text.trim())return say('पहले स्क्रिप्ट लिखें।');
+  if(!v)return say('इस भाषा के लिए कोई आवाज़ चुनें।');
+  const payload={provider:$('provider').value,voice_id:v.id,language:$('lang').value.slice(0,2),speed:+$('speed').value,text};
+  setBusy(true);$('cancel').hidden=true;say('');
+  try{
+    const reward=await getReward();
+    if(mode==='demo'){demo={parts:chunk(text,180),voice:v.native,at:0};$('demoPlayer').hidden=false;say('डेमो आवाज़ चल रही है।');return speak()}
+    let res;
+    for(let i=0;!res;i++){
+      try{res=await api('/api/jobs',{...payload,reward_id:reward,idempotency_key:reward})}
+      catch(e){
+        if(e.code==='reward_pending'&&i<20){say('इनाम का सत्यापन हो रहा है…');await sleep(3000)}
+        else{if(e.code==='reward_used'||e.code==='reward_invalid')store.set('reward','');throw e}
+      }
+    }
+    job=res.job_id;store.set('job',job);store.set('reward','');watch();
+  }catch(e){setBusy(false);say(e.message)}
+};
+$('cancel').onclick=async()=>{
+  if(mode==='demo'){run++;speechSynthesis.cancel();setBusy(false);return say('रद्द किया गया।')}
+  try{await api('/api/jobs/'+encodeURIComponent(job)+'/cancel',{});run++;setBusy(false);$('resume').hidden=false;say('काम रद्द किया गया।')}catch(e){say(e.message)}
+};
+$('retry').onclick=async()=>{
+  if(mode==='demo')return speak(demo.at);
+  try{await api('/api/jobs/'+encodeURIComponent(job)+'/retry',{});watch()}catch(e){say(e.message)}
+};
+$('resume').onclick=()=>watch();
+$('play').onclick=()=>{if(demo)speak()};
+$('pause').onclick=()=>{if(speechSynthesis.paused){speechSynthesis.resume();wave(true)}else{speechSynthesis.pause();wave(false)}};
+$('stop').onclick=()=>{run++;speechSynthesis.cancel();setBusy(false)};
+$('preview').onclick=()=>{
+  const v=voices.find(x=>x.id===$('voice').value), sample='नमस्ते! यह मेरी आवाज़ है।';
+  if(busy||!v)return say('अभी प्रीव्यू उपलब्ध नहीं है।');
+  if(v.native){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(v.native.lang.startsWith('hi')?sample:'Hello');u.voice=v.native;speechSynthesis.speak(u)}
+  else if(v.preview_url)new Audio(v.preview_url).play().catch(()=>say('प्रीव्यू नहीं चल पाया।'));
+  else say('इस आवाज़ का प्रीव्यू नहीं है।');
+};
+$('audio').onplay=()=>wave(true);$('audio').onpause=$('audio').onended=()=>wave(false);
+$('audio').onerror=()=>say('ऑडियो लोड या डिकोड नहीं हो पाया।');
+$('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();$('text').setRangeText(t,$('text').selectionStart,$('text').selectionEnd,'end');count()}catch{say('ब्राउज़र ने अनुमति नहीं दी। टेक्स्ट बॉक्स में लंबा दबाकर पेस्ट करें।')}};
+$('sample').onclick=()=>{$('text').value='नमस्ते! हिंदी वॉइस स्टूडियो में आपका स्वागत है। यहाँ आप अपनी स्क्रिप्ट को आवाज़ में बदल सकते हैं।';count()};
+$('clear').onclick=()=>{$('text').value='';count()};
+$('text').oninput=count;$('search').oninput=showVoices;$('lang').onchange=showVoices;$('voice').onchange=info;$('speed').oninput=info;
+$('provider').onchange=$('refresh').onclick=loadVoices;
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('theme',t)};
+$('openSet').onclick=()=>{$('mode').value=mode;$('url').value=base;$('set').showModal()};
+$('save').onclick=()=>{
+  run++;window.speechSynthesis?.cancel();setBusy(false);
+  mode=$('mode').value;base=($('url').value.trim()||'http://localhost:8000').replace(/\/+$/,'');
+  store.set('mode',mode);store.set('url',base);$('set').close();
+  $('demoPlayer').hidden=$('livePlayer').hidden=$('retry').hidden=true;say('');
+  $('resume').hidden=!(mode==='live'&&job);connect();
+};
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(mode==='demo')loadVoices()};
+document.documentElement.dataset.theme=store.get('theme')||'dark';
+$('text').value=store.get('text');count();$('resume').hidden=!(mode==='live'&&job);connect();
+</script>
+</body>
+</html>
